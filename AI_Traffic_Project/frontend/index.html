@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Traffic Congestion Predictor</title>
+    
+    <!-- Google Fonts: Inter for a clean, professional look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* --- CSS STYLES --- */
+        :root {
+            --primary-color: #2563eb; /* Royal Blue */
+            --primary-hover: #1d4ed8;
+            --bg-color: #f4f6fb;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            
+            /* Traffic Colors */
+            --traffic-low: #10b981;   /* Green */
+            --traffic-med: #f59e0b;   /* Orange */
+            --traffic-high: #ef4444;  /* Red */
+            
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Navbar --- */
+        .navbar {
+            background-color: var(--card-bg);
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2rem;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+            z-index: 10;
+        }
+
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: var(--primary-color);
+        }
+
+        .nav-user {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            background-color: var(--bg-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--primary-color);
+        }
+
+        /* --- Layout Container --- */
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden; /* Prevents full page scroll, keeps dashboard inside */
+        }
+
+        /* --- Sidebar --- */
+        .sidebar {
+            width: 320px;
+            background-color: var(--card-bg);
+            border-right: 1px solid var(--border-color);
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            overflow-y: auto;
+        }
+
+        .sidebar-header h3 {
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .sidebar-header p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        /* --- Form Elements --- */
+        .form-control {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        input[type="number"], select {
+            padding: 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="number"]:focus, select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        /* Slider Styling */
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--primary-color);
+            cursor: pointer;
+        }
+
+        .value-display {
+            font-weight: 600;
+            color: var(--primary-color);
+            min-width: 40px;
+            text-align: right;
+        }
+
+        /* Button */
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0.875rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 1rem;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        /* --- Main Dashboard --- */
+        .dashboard {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Grid System */
+        .dashboard-grid {
+            display: grid;
+            gap: 1.5rem;
+        }
+
+        .top-row {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .bottom-row {
+            grid-template-columns: 2fr 1fr;
+        }
+
+        /* --- Cards --- */
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card:hover {
+            box-shadow: var(--shadow-md);
+        }
+
+        .card-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-header h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .card-body {
+            padding: 1.5rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Result Card Specifics --- */
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 1rem;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #ccc;
+        }
+
+        .status-text {
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .prediction-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.5rem;
+        }
+
+        .prediction-desc {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* --- Gauge Specifics --- */
+        .gauge-wrapper {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .gauge-text {
+            position: absolute;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .gauge-text span {
+            display: block;
+        }
+
+        .gauge-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* --- Chart Specifics --- */
+        .chart-card {
+            min-height: 300px;
+        }
+
+        .badge {
+            background-color: #e0f2fe;
+            color: var(--primary-color);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* --- Stats Specifics --- */
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .stat-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .stat-value {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .stat-divider {
+            height: 1px;
+            background-color: var(--border-color);
+            margin: 1rem 0;
+        }
+
+        .stat-note {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* --- Responsive Design --- */
+        @media (max-width: 1024px) {
+            .top-row {
+                grid-template-columns: 1fr;
+            }
+            .bottom-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+                overflow-y: auto;
+            }
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+            }
+            .dashboard {
+                overflow: visible;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-brand">
+            <i class="fa-solid fa-road"></i>
+            <span>AI Traffic Predictor</span>
+        </div>
+        <div class="nav-user">
+            <span class="user-role">Demo Mode</span>
+            <div class="avatar"><i class="fa-solid fa-user"></i></div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Left Sidebar: Input Panel -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3>Input Parameters</h3>
+                <p>Configure variables for prediction</p>
+            </div>
+
+            <form id="predictionForm" class="input-group">
+                <!-- Hour Slider -->
+                <div class="form-control">
+                    <label for="hour">Hour of Day</label>
+                    <div class="slider-container">
+                        <input type="range" id="hour" min="0" max="23" value="12" oninput="updateHourValue(this.value)">
+                        <span id="hourValue" class="value-display">12:00</span>
+                    </div>
+                </div>
+
+                <!-- Day Dropdown -->
+                <div class="form-control">
+                    <label for="day">Day of Week</label>
+                    <select id="day">
+                        <option value="Monday">Monday</option>
+                        <option value="Tuesday">Tuesday</option>
+                        <option value="Wednesday">Wednesday</option>
+                        <option value="Thursday">Thursday</option>
+                        <option value="Friday">Friday</option>
+                        <option value="Saturday">Saturday</option>
+                        <option value="Sunday">Sunday</option>
+                    </select>
+                </div>
+
+                <!-- Vehicle Count -->
+                <div class="form-control">
+                    <label for="vehicleCount">Vehicle Count</label>
+                    <input type="number" id="vehicleCount" placeholder="e.g. 1500" min="0" max="10000">
+                </div>
+
+                <!-- Weather Condition -->
+                <div class="form-control">
+                    <label for="weather">Weather Condition</label>
+                    <select id="weather">
+                        <option value="1">Clear</option>
+                        <option value="1.3">Rainy</option>
+                        <option value="1.5">Foggy</option>
+                    </select>
+                </div>
+
+                <!-- Predict Button -->
+                <button type="button" id="predictBtn" class="btn-primary">
+                    <i class="fa-solid fa-magnifying-glass-chart"></i> Predict Traffic
+                </button>
+            </form>
+        </aside>
+
+        <!-- Main Dashboard Section -->
+        <main class="dashboard">
+            
+            <!-- Top Row: Result Card & Gauge -->
+            <div class="dashboard-grid top-row">
+                
+                <!-- Prediction Result Card -->
+                <div class="card result-card">
+                    <div class="card-header">
+                        <h4>Prediction Result</h4>
+                        <i class="fa-solid fa-robot"></i>
+                    </div>
+                    <div class="card-body">
+                        <div class="status-indicator" id="trafficLevel">
+                            <span class="status-dot"></span>
+                            <span class="status-text">Waiting for input...</span>
+                        </div>
+                        <div class="prediction-value" id="congestionValue">--</div>
+                        <p class="prediction-desc" id="predictionDesc">Please configure inputs and click predict.</p>
+                    </div>
+                </div>
+
+                <!-- Traffic Gauge -->
+                <div class="card gauge-card">
+                    <div class="card-header">
+                        <h4>Congestion Level</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="gauge-wrapper">
+                            <canvas id="trafficGauge"></canvas>
+                            <div class="gauge-text">
+                                <span id="gaugeValue">0%</span>
+                                <span class="gauge-label">Load</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Charts -->
+            <div class="dashboard-grid bottom-row">
+                
+                <!-- 24-Hour Trend Chart -->
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <h4>24-Hour Traffic Trend</h4>
+                        <div class="chart-actions">
+                            <span class="badge">Live Forecast</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Vehicle Statistics -->
+                <div class="card stats-card">
+                    <div class="card-header">
+                        <h4>Vehicle Statistics</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="stat-item">
+                            <span class="stat-label">Avg. Speed</span>
+                            <span class="stat-value" id="avgSpeed">-- km/h</span>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Traffic Congestion Predictor</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-color: #f4f6fb;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --traffic-low: #10b981;
+            --traffic-med: #f59e0b;
+            --traffic-high: #ef4444;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; }
+
+        .navbar { background-color: var(--card-bg); height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 2rem; border-bottom: 1px solid var(--border-color); box-shadow: var(--shadow-sm); z-index: 10; }
+        .nav-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--primary-color); }
+        .avatar { width: 32px; height: 32px; background-color: var(--bg-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary-color); }
+
+        .container { display: flex; flex: 1; overflow: hidden; }
+        .sidebar { width: 320px; background-color: var(--card-bg); border-right: 1px solid var(--border-color); padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; overflow-y: auto; }
+        
+        .form-control { display: flex; flex-direction: column; gap: 0.5rem; }
+        input[type="number"], select { padding: 0.75rem; border: 1px solid var(--border-color); border-radius: 8px; outline: none; }
+        .slider-container { display: flex; align-items: center; gap: 10px; }
+        .value-display { font-weight: 600; color: var(--primary-color); min-width: 50px; }
+
+        .btn-primary { background-color: var(--primary-color); color: white; border: none; padding: 0.875rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-primary:hover { background-color: var(--primary-hover); transform: translateY(-1px); }
+
+        .dashboard { flex: 1; padding: 2rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.5rem; }
+        .dashboard-grid { display: grid; gap: 1.5rem; }
+        .top-row { grid-template-columns: 1fr 1fr; }
+        .bottom-row { grid-template-columns: 2fr 1fr; }
+
+        .card { background-color: var(--card-bg); border-radius: 12px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-color); }
+        .card-header { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .card-body { padding: 1.5rem; }
+
+        .prediction-value { font-size: 2.5rem; font-weight: 700; margin: 0.5rem 0; }
+        .status-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+
+        .gauge-wrapper { position: relative; height: 180px; display: flex; justify-content: center; }
+        .gauge-text { position: absolute; bottom: 20px; text-align: center; }
+
+        .stat-item { display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border-color); }
+        .stat-item:last-child { border-bottom: none; }
+
+        @media (max-width: 1024px) { .top-row, .bottom-row { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-brand"><i class="fa-solid fa-road"></i> <span>AI Traffic Predictor</span></div>
+        <div class="nav-user"><span>Demo Mode</span> <div class="avatar"><i class="fa-solid fa-user"></i></div></div>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar">
+            <div>
+                <h3 style="margin-bottom: 5px;">Input Parameters</h3>
+                <p style="font-size: 0.85rem; color: var(--text-secondary);">Configure real-time variables</p>
+            </div>
+
+            <form id="predictionForm" class="form-control">
+                <div class="form-control">
+                    <label>Hour of Day</label>
+                    <div class="slider-container">
+                        <input type="range" id="hour" min="0" max="23" value="12">
+                        <span id="hourValue" class="value-display">12:00</span>
+                    </div>
+                </div>
+
+                <div class="form-control">
+                    <label>Day of Week</label>
+                    <select id="day">
+                        <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+                        <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+                    </select>
+                </div>
+
+                <div class="form-control">
+                    <label>Vehicle Count</label>
+                    <input type="number" id="vehicleCount" value="1200" min="0">
+                </div>
+
+                <div class="form-control">
+                    <label>Weather</label>
+                    <select id="weather">
+                        <option value="1">Clear</option>
+                        <option value="1.3">Rainy</option>
+                        <option value="1.5">Foggy</option>
+                    </select>
+                </div>
+
+                <button type="button" id="predictBtn" class="btn-primary">
+                    <i class="fa-solid fa-magnifying-glass-chart"></i> Predict Traffic
+                </button>
+            </form>
+        </aside>
+
+        <main class="dashboard">
+            <div class="dashboard-grid top-row">
+                <div class="card">
+                    <div class="card-header"><h4>Prediction Result</h4><i class="fa-solid fa-robot"></i></div>
+                    <div class="card-body">
+                        <div id="trafficLevel"><span class="status-dot" style="background: #ccc;"></span><span class="status-text">Ready</span></div>
+                        <div class="prediction-value" id="congestionValue">--</div>
+                        <p class="prediction-desc" id="predictionDesc">Hit predict to see AI analysis.</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h4>Congestion Level</h4></div>
+                    <div class="card-body gauge-wrapper">
+                        <canvas id="trafficGauge"></canvas>
+                        <div class="gauge-text"><span id="gaugeValue" style="font-size: 1.5rem; font-weight: 700;">0%</span><br><small>LOAD</small></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid bottom-row">
+                <div class="card">
+                    <div class="card-header"><h4>24-Hour Traffic Trend</h4></div>
+                    <div class="card-body"><canvas id="trendChart" height="100"></canvas></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h4>Vehicle Statistics</h4></div>
+                    <div class="card-body">
+                        <div class="stat-item"><span style="color:var(--text-secondary)">Avg. Speed</span><span id="avgSpeed" class="stat-value">-- km/h</span></div>
+                        <div class="stat-item"><span style="color:var(--text-secondary)">Travel Delay</span><span id="delay" class="stat-value">-- mins</span></div>
+                        <div class="stat-item"><span style="color:var(--text-secondary)">CO2 Impact</span><span id="co2" class="stat-value">--</span></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- Initialization ---
+        const ctxTrend = document.getElementById('trendChart').getContext('2d');
+        const ctxGauge = document.getElementById('trafficGauge').getContext('2d');
+        
+        // Trend Chart
+        let trendChart = new Chart(ctxTrend, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: 24}, (_, i) => `${i}:00`),
+                datasets: [{ label: 'Traffic Volume', data: [], borderColor: '#2563eb', tension: 0.4, fill: true, backgroundColor: 'rgba(37, 99, 235, 0.1)' }]
+            },
+            options: { responsive: true, plugins: { legend: { display: false } } }
+        });
+
+        // Gauge Chart (Doughnut)
+        let gaugeChart = new Chart(ctxGauge, {
+            type: 'doughnut',
+            data: {
+                datasets: [{ data: [0, 100], backgroundColor: ['#e2e8f0', '#e2e8f0'], borderWidth: 0, circumference: 180, rotation: 270 }]
+            },
+            options: { cutout: '80%', responsive: true, plugins: { tooltip: { enabled: false } } }
+        });
+
+        // --- Logic ---
+        document.getElementById('hour').addEventListener('input', (e) => {
+            document.getElementById('hourValue').innerText = `${e.target.value.padStart(2, '0')}:00`;
+        });
+
+        document.getElementById('predictBtn').addEventListener('click', () => {
+            const hour = parseInt(document.getElementById('hour').value);
+            const vehicles = parseInt(document.getElementById('vehicleCount').value);
+            const weatherMod = parseFloat(document.getElementById('weather').value);
+            
+            // Mock AI Math
+            // Higher at 8-9am and 5-6pm. Friday (+10%). 
+            let baseCongestion = (Math.sin((hour - 5) * Math.PI / 6) + 1.2) * 30; 
+            let finalLoad = Math.min(100, (baseCongestion * (vehicles / 1000) * weatherMod)).toFixed(1);
+            
+            updateUI(finalLoad);
+        });
+
+        function updateUI(load) {
+            const valEl = document.getElementById('congestionValue');
+            const dot = document.querySelector('.status-dot');
+            const txt = document.querySelector('.status-text');
+            
+            valEl.innerText = load + "%";
+            
+            let color = '#10b981';
+            let label = "Low Traffic";
+            if(load > 40) { color = '#f59e0b'; label = "Moderate"; }
+            if(load > 75) { color = '#ef4444'; label = "Heavy Congestion"; }
+            
+            dot.style.background = color;
+            valEl.style.color = color;
+            txt.innerText = label;
+            document.getElementById('gaugeValue').innerText = load + "%";
+
+            // Update Gauge
+            gaugeChart.data.datasets[0].backgroundColor = [color, '#e2e8f0'];
+            gaugeChart.data.datasets[0].data = [load, 100 - load];
+            gaugeChart.update();
+
+            // Update Stats
+            document.getElementById('avgSpeed').innerText = (80 - (load * 0.6)).toFixed(0) + " km/h";
+            document.getElementById('delay').innerText = (load / 5).toFixed(1) + " mins";
+            document.getElementById('co2').innerText = load > 70 ? "High" : "Normal";
+
+            // Update Trend
+            trendChart.data.datasets[0].data = Array.from({length: 24}, () => Math.floor(Math.random() * 40) + 20);
+            trendChart.update();
+        }
+    </script>
+</body>
+</html>    give me corrected code for this it is showing double navigation bars
